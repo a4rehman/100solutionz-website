@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { DELIVERY_ERROR, sendLeadEmail } from "@/lib/leads";
 import { Briefcase, MapPin, Clock, DollarSign, Heart, Monitor, BookOpen, X, Check, ArrowRight } from "lucide-react";
 
 interface Job {
@@ -67,6 +68,8 @@ export default function CareersPage() {
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [formStep, setFormStep] = useState(1);
   const [formData, setFormData] = useState({ name: "", email: "", links: "", cover: "" });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -80,9 +83,26 @@ export default function CareersPage() {
     }
   }, [selectedJob]);
 
-  const handleApply = (e: React.FormEvent) => {
+  const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
-    setFormStep(2);
+    if (!selectedJob) return;
+    setIsSubmitting(true);
+    setErrorMsg("");
+    try {
+      await sendLeadEmail({
+        subject: `Job Application: ${selectedJob.title}`,
+        from_name: formData.name,
+        from_email: formData.email,
+        phone: "Not provided",
+        message: `Role: ${selectedJob.title}\nProfile: ${formData.links}\n\n${formData.cover}`,
+        source: "Careers Page Application",
+      });
+      setFormStep(2);
+    } catch {
+      setErrorMsg(DELIVERY_ERROR);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -165,6 +185,7 @@ export default function CareersPage() {
                   onClick={() => {
                     setSelectedJob(job);
                     setFormStep(1);
+                    setErrorMsg("");
                     setFormData({ name: "", email: "", links: "", cover: "" });
                   }}
                   className="px-5 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-bold hover:bg-[var(--accent-hover)] transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5"
@@ -279,11 +300,16 @@ export default function CareersPage() {
                         />
                       </div>
 
+                      {errorMsg && (
+                        <p role="alert" className="text-xs text-rose-500 font-medium">{errorMsg}</p>
+                      )}
+
                       <button
                         type="submit"
-                        className="w-full py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] font-bold text-xs hover:bg-[var(--accent-hover)] transition-all cursor-pointer shadow-xs mt-2"
+                        disabled={isSubmitting}
+                        className="disabled:opacity-50 w-full py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] font-bold text-xs hover:bg-[var(--accent-hover)] transition-all cursor-pointer shadow-xs mt-2"
                       >
-                        Submit Application
+                        {isSubmitting ? "Sending..." : "Submit Application"}
                       </button>
                     </form>
                   </motion.div>

@@ -2,13 +2,8 @@
 
 import React, { useState } from "react";
 import { Send, CheckCircle2, AlertCircle, RefreshCw, Lock } from "lucide-react";
-import emailjs from "@emailjs/browser";
-import { getVisitorMetadata } from "@/utils/visitorTracker";
+import { submitInquiry } from "@/lib/leads";
 import { aiSolutions } from "@/data/aiSolutions";
-
-const EMAILJS_SERVICE_ID = process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID || "service_lw030qp";
-const EMAILJS_TEMPLATE_ID = process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID || "template_t2r1s1j";
-const EMAILJS_PUBLIC_KEY = process.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY || "znlhzaw2OQmZ7uVqd";
 
 interface SolutionInquiryFormProps {
   initialSolutionSlug?: string;
@@ -76,48 +71,7 @@ export default function SolutionInquiryForm({ initialSolutionSlug }: SolutionInq
     setErrorMsg("");
 
     try {
-      // 1. Post to our API endpoint (/api/inquiries)
-      const res = await fetch("/api/inquiries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to submit inquiry. Please try again.");
-      }
-
-      setReferenceId(data.referenceId || `100S-${Date.now().toString(36).toUpperCase()}`);
-
-      // 2. Dispatch via EmailJS for inbox alerting
-      try {
-        const trackingMeta = await getVisitorMetadata();
-        const templateParams = {
-          subject: `AI Solution Lead: ${formData.selectedSolution} (${formData.budget})`,
-          from_name: formData.fullName,
-          from_email: formData.email,
-          phone: `Company: ${formData.companyName || "N/A"} | Country: ${formData.country || "N/A"}`,
-          message: `[AI SOLUTIONS INQUIRY]
-Solution: ${formData.selectedSolution}
-Company: ${formData.companyName || "N/A"}
-Country: ${formData.country || "N/A"}
-Industry: ${formData.industry}
-Estimated Budget: ${formData.budget}
-Preferred Contact: ${formData.contactMethod}
-
-Project Scope:
-${formData.description}`,
-          source: `AI Solutions Form (${formData.selectedSolution})`,
-          ...trackingMeta,
-        };
-
-        await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, templateParams, EMAILJS_PUBLIC_KEY);
-      } catch (emailErr) {
-        console.warn("Secondary EmailJS dispatch warning (primary API recorded):", emailErr);
-      }
-
+      setReferenceId(await submitInquiry(formData, `AI Solutions Form (${formData.selectedSolution})`));
       setIsSubmitting(false);
       setSubmitSuccess(true);
     } catch (err: unknown) {

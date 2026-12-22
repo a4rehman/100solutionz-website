@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { submitInquiry } from "@/lib/leads";
 import {
   MessageSquare,
   X,
@@ -66,7 +67,6 @@ export default function ChatWidget() {
   const [inputText, setInputText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   // error state removed; handled inline
-  const [conversationId] = useState(() => `conv-${Date.now().toString(36)}`);
   const [history, setHistory] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showLeadForm, setShowLeadForm] = useState(false);
@@ -90,6 +90,7 @@ export default function ChatWidget() {
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const lastUserMessageRef = useRef<string | null>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -111,9 +112,9 @@ export default function ChatWidget() {
   }, [isOpen]);
 
   useEffect(() => {
-    if (!isOpen && triggerRef.current) {
-      triggerRef.current.focus();
-    }
+    // Return focus only after the chat was closed, never on page load.
+    if (!isOpen && wasOpenRef.current) triggerRef.current?.focus();
+    wasOpenRef.current = isOpen;
   }, [isOpen]);
 
   const sendMessage = useCallback(
@@ -140,8 +141,7 @@ export default function ChatWidget() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             message: trimmed,
-            history: nextHistory,
-            conversationId,
+            history,
           }),
         });
         const data = await res.json();
@@ -176,7 +176,7 @@ export default function ChatWidget() {
         setIsTyping(false);
       }
     },
-    [history, conversationId]
+    [history]
   );
 
   const handleSend = (textToSend?: string) => {
@@ -230,20 +230,14 @@ export default function ChatWidget() {
     setLeadSubmitting(true);
     setLeadError(null);
     try {
-      const res = await fetch("/api/inquiries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(leadData),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Submission failed.");
-      setLeadSuccess(data.referenceId || "Submitted");
+      const referenceId = await submitInquiry(leadData, "Chat Widget Inquiry");
+      setLeadSuccess(referenceId);
       setMessages((prev) => [
         ...prev,
         {
           id: newId("bot"),
           sender: "bot",
-          text: `Thanks! Your inquiry has been received (Ref: ${data.referenceId || "100S"}). A senior architect will follow up via ${leadData.contactMethod}.`,
+          text: `Thanks! Your inquiry has been received (Ref: ${referenceId}). A senior architect will follow up via ${leadData.contactMethod}.`,
           time: timeNow(),
         },
       ]);
@@ -275,14 +269,14 @@ export default function ChatWidget() {
     };
 
     const renderInline = (s: string): React.ReactNode => {
-      // links
-      const parts = s.split(/(\[[^\]]+\]\([^)]+\))/g);
+      // links and bold
+      const parts = s.split(/(\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*)/g);
       return parts.map((part, i) => {
         const m = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
         if (m) {
           const label = m[1];
           const url = m[2];
-          if (url.startsWith("/") || url.startsWith("https://100solutionz.com")) {
+          if (/^\/(?![\/\\])/.test(url) || /^https:\/\/100solutionz\.com(\/|$)/.test(url)) {
             return (
               <a
                 key={i}
@@ -297,6 +291,7 @@ export default function ChatWidget() {
           }
           return <span key={i}>{label}</span>;
         }
+        if (/^\*\*[^*]+\*\*$/.test(part)) return <strong key={i}>{part.slice(2, -2)}</strong>;
         return <span key={i}>{part}</span>;
       });
     };

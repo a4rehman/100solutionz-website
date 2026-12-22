@@ -7,7 +7,7 @@ export default function JsonLd() {
     "name": "100Solutionz",
     "alternateName": "100 Solutionz",
     "url": "https://100solutionz.com",
-    "logo": "https://100solutionz.com/logo.png",
+    "logo": "https://100solutionz.com/icon.svg",
     "contactPoint": {
       "@type": "ContactPoint",
       "telephone": "+1-555-019-9100",
@@ -16,11 +16,6 @@ export default function JsonLd() {
       "areaServed": ["US", "PK", "GB"],
       "availableLanguage": "en"
     },
-    "sameAs": [
-      "https://linkedin.com",
-      "https://twitter.com",
-      "https://github.com"
-    ],
     "description": "Premium AI & Software Development company shaping complex ideas into production-ready SaaS platforms, AI Agents, and mobile apps."
   };
 

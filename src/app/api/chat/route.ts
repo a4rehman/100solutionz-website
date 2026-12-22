@@ -3,7 +3,6 @@ import { validateChatInput, sanitizeMessage } from "@/lib/chatbot/validation";
 import { searchWebsiteKnowledgeScored, getSources } from "@/lib/chatbot/retrieval";
 import type { KnowledgeChunk } from "@/lib/chatbot/knowledge-index";
 import { generateAIResponse, isAIConfigured } from "@/lib/chatbot/ai-provider";
-import { getConversation, appendConversation } from "@/lib/chatbot/conversation";
 import { SYSTEM_PROMPT } from "@/lib/chatbot/system-prompt";
 import type { ChatMessage, ChatRequest } from "@/lib/chatbot/chatbot-types";
 
@@ -99,15 +98,13 @@ export async function POST(req: NextRequest) {
     const history: ChatMessage[] = Array.isArray(body.history)
       ? body.history
           .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
-          .slice(-20)
+          .slice(-10)
+          .map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }))
       : [];
 
     const conversationId = typeof body.conversationId === "string" && body.conversationId.trim()
       ? body.conversationId.trim().slice(0, 64)
       : `conv-${Date.now().toString(36)}`;
-
-    const serverHistory = getConversation(conversationId);
-    const combinedHistory = serverHistory.length > 0 ? serverHistory : history;
 
     const scoredChunks = searchWebsiteKnowledgeScored(message, 4);
     const chunks = scoredChunks.map((s) => s.chunk);
@@ -122,8 +119,8 @@ export async function POST(req: NextRequest) {
     const aiAllowed = isAIConfigured() && Date.now() > aiDisabledUntil;
     if (aiAllowed) {
       try {
-        const systemPrompt = SYSTEM_PROMPT.replace("{context}", contextText || "No relevant website content found.");
-        const result = await generateAIResponse(systemPrompt, combinedHistory, message);
+        const systemPrompt = SYSTEM_PROMPT.replace("{context}", () => contextText || "No relevant website content found.");
+        const result = await generateAIResponse(systemPrompt, history, message);
         answer = result.answer;
         mode = result.mode;
         suggestions = ["Explore Our Services", "Show Our Portfolio", "Book a Consultation"];
@@ -145,11 +142,6 @@ export async function POST(req: NextRequest) {
       mode = "knowledge-search";
     }
 
-    appendConversation(conversationId, [
-      { role: "user", content: message },
-      { role: "assistant", content: answer },
-    ]);
-
     return NextResponse.json(
       {
         success: true,
@@ -162,7 +154,7 @@ export async function POST(req: NextRequest) {
       { status: 200 }
     );
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ success: false, error: msg }, { status: 500 });
+    console.error("Chat request failed:", err);
+    return NextResponse.json({ success: false, error: "Something went wrong. Please try again." }, { status: 500 });
   }
 }

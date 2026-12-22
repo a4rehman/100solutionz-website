@@ -3,12 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Clock, X, ArrowRight, Sparkles, Code, Smartphone, CheckCircle } from "lucide-react";
-import emailjs from "@emailjs/browser";
-import { getVisitorMetadata } from "@/utils/visitorTracker";
-
-const EMAILJS_SERVICE_ID = process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID || "service_lw030qp";
-const EMAILJS_TEMPLATE_ID = process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID || "template_t2r1s1j";
-const EMAILJS_PUBLIC_KEY = process.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY || "znlhzaw2OQmZ7uVqd";
+import { DELIVERY_ERROR, sendLeadEmail } from "@/lib/leads";
 
 const consultationTypes = [
   { id: "ai", title: "AI & Agent Strategy", duration: "30 Mins", icon: Sparkles, desc: "Explore LLMs, RAG indexing, and agent automations." },
@@ -26,6 +21,7 @@ export default function CalendlyModal() {
   const [selectedTime, setSelectedTime] = useState("");
   const [formData, setFormData] = useState({ name: "", email: "", notes: "" });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
     const handleOpen = () => {
@@ -34,6 +30,7 @@ export default function CalendlyModal() {
       setSelectedDate("");
       setSelectedTime("");
       setFormData({ name: "", email: "", notes: "" });
+      setErrorMsg("");
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -57,25 +54,22 @@ export default function CalendlyModal() {
   const handleBook = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setErrorMsg("");
 
     try {
-      const trackingMeta = await getVisitorMetadata();
-      const templateParams = {
-        subject: `Consultation Booked: ${selectedType.title}`,
+      await sendLeadEmail({
+        subject: `Consultation Requested: ${selectedType.title}`,
         from_name: formData.name,
         from_email: formData.email,
         phone: "Consultation Request",
-        message: `Topic: ${selectedType.title}\nDate: ${selectedDate}\nTime: ${selectedTime}\nNotes: ${formData.notes}`,
+        message: `Topic: ${selectedType.title}\nDate: ${selectedDate}\nTime: ${selectedTime} EST\nNotes: ${formData.notes}`,
         source: "In-App Consultation Scheduler",
-        ...trackingMeta,
-      };
-
-      await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, templateParams, EMAILJS_PUBLIC_KEY);
+      });
+      setStep(4);
     } catch {
-      // Proceed to success step even if email delivery fails, ensuring smooth UX
+      setErrorMsg(DELIVERY_ERROR);
     } finally {
       setIsSubmitting(false);
-      setStep(4);
     }
   };
 
@@ -335,6 +329,10 @@ export default function CalendlyModal() {
                   />
                 </div>
 
+                {errorMsg && (
+                  <p role="alert" className="text-xs text-rose-500 font-medium">{errorMsg}</p>
+                )}
+
                 <div className="mt-3 flex items-center justify-between">
                   <button
                     type="button"
@@ -348,7 +346,7 @@ export default function CalendlyModal() {
                     disabled={isSubmitting || !formData.name || !formData.email}
                     className="px-6 py-2.5 rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)] font-bold text-xs hover:bg-[var(--accent-hover)] transition-all cursor-pointer disabled:opacity-40"
                   >
-                    {isSubmitting ? "Confirming..." : "Confirm Consultation"}
+                    {isSubmitting ? "Sending..." : "Request Consultation"}
                   </button>
                 </div>
               </form>
@@ -364,8 +362,8 @@ export default function CalendlyModal() {
                   Consultation Request Received!
                 </h3>
                 <p className="text-xs text-[var(--text-secondary)] max-w-sm leading-relaxed">
-                  Thank you, <span className="font-bold text-[var(--text-primary)]">{formData.name}</span>. An engineering lead has received your booking request for{" "}
-                  <span className="font-semibold text-[var(--accent)]">{selectedDate} at {selectedTime}</span>. A calendar invitation has been dispatched to {formData.email}.
+                  Thank you, <span className="font-bold text-[var(--text-primary)]">{formData.name}</span>. We received your consultation request for{" "}
+                  <span className="font-semibold text-[var(--accent)]">{selectedDate} at {selectedTime}</span>. We will confirm the time by email at {formData.email}.
                 </p>
                 <button
                   type="button"

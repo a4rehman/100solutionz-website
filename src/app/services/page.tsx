@@ -1,8 +1,8 @@
 "use client";
 
-import React, { Suspense, useState } from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, Code, Smartphone, BarChart3, Cloud, Check, ArrowRight, Calendar } from "lucide-react";
 
@@ -82,12 +82,10 @@ const serviceDetails = [
 ];
 
 function ServicesPageContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
-  const initialTab = (tabParam && serviceDetails.some((s) => s.id === tabParam)) ? tabParam : "ai";
-  const [selectedTab, setSelectedTab] = useState<string>(initialTab);
-
-  const activeTab = serviceDetails.some((s) => s.id === selectedTab) ? selectedTab : initialTab;
+  const activeTab = (tabParam && serviceDetails.some((s) => s.id === tabParam)) ? tabParam : "ai";
   const activeSrv = serviceDetails.find((s) => s.id === activeTab) || serviceDetails[0];
 
   const openCalendly = () => {
@@ -118,7 +116,7 @@ function ServicesPageContent() {
             <button
               type="button"
               key={s.id}
-              onClick={() => setSelectedTab(s.id)}
+              onClick={() => router.replace(`/services?tab=${s.id}`, { scroll: false })}
               className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 border ${
                 isActive
                   ? "bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)] shadow-xs"
