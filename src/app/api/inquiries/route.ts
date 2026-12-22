@@ -37,8 +37,8 @@ function isRateLimited(ip: string): boolean {
   return recent.length > MAX_REQUESTS_PER_WINDOW;
 }
 
-function sanitize(input: string | undefined): string {
-  if (!input) return "";
+function sanitize(input: unknown): string {
+  if (typeof input !== "string") return "";
   return input
     .replace(/[<>]/g, "") // strip angle brackets
     .trim()
@@ -57,10 +57,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body: InquiryPayload = await req.json();
+    let body: Partial<InquiryPayload> | null;
+    try {
+      body = await req.json();
+    } catch {
+      body = null;
+    }
+    if (!body || typeof body !== "object") {
+      return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+    }
 
     // Honeypot check for bots
-    if (body.honeypot && body.honeypot.trim().length > 0) {
+    if (sanitize(body.honeypot)) {
       // Silently accept bots without doing work
       return NextResponse.json({ success: true, message: "Inquiry received." }, { status: 200 });
     }
@@ -121,9 +129,12 @@ export async function POST(req: NextRequest) {
             ...(process.env.CRM_API_KEY ? { Authorization: `Bearer ${process.env.CRM_API_KEY}` } : {}),
           },
           body: JSON.stringify(leadRecord),
+          signal: AbortSignal.timeout(10_000),
         });
         if (crmRes.ok) {
           crmDelivered = true;
+        } else {
+          console.warn("CRM webhook rejected the lead:", crmRes.status);
         }
       } catch (crmErr) {
         console.warn("CRM Webhook dispatch failed:", crmErr);
@@ -134,13 +145,13 @@ export async function POST(req: NextRequest) {
       {
         success: true,
         message: "Your inquiry has been successfully received by our AI engineering team.",
-        crmStatus: crmDelivered ? "connected" : "queued",
+        crmStatus: crmDelivered ? "connected" : crmWebhookUrl ? "failed" : "not_configured",
         referenceId: `100S-${Date.now().toString(36).toUpperCase()}`,
       },
       { status: 200 }
     );
   } catch (err: unknown) {
-    const errorMsg = err instanceof Error ? err.message : "Internal server error";
-    return NextResponse.json({ error: errorMsg }, { status: 500 });
+    console.error("Inquiry request failed:", err);
+    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
   }
 }

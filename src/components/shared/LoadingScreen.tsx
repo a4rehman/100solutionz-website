@@ -17,8 +17,8 @@ export default function LoadingScreen() {
         startTransition(() => {
           setShow(true);
         });
-        sessionStorage.setItem("100sol_splash_seen", "true");
         const timer = setTimeout(() => {
+          sessionStorage.setItem("100sol_splash_seen", "true");
           startTransition(() => {
             setShow(false);
           });

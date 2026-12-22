@@ -38,6 +38,7 @@ export async function generateAIResponse(
       temperature: 0.3,
       max_tokens: 700,
     }),
+    signal: AbortSignal.timeout(20_000),
   });
 
   if (!res.ok) {

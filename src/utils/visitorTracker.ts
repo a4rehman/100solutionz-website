@@ -34,7 +34,7 @@ export async function getVisitorMetadata(): Promise<VisitorMetadata> {
 
   try {
     // Fetch Geolocation Data
-    const geoRes = await fetch("https://ipapi.co/json/");
+    const geoRes = await fetch("https://ipapi.co/json/", { signal: AbortSignal.timeout(3000) });
     if (geoRes.ok) {
       const geo = await geoRes.json();
       meta.ip = geo.ip || "Unknown";

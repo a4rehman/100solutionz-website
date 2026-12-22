@@ -3,12 +3,7 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Mail, Phone, MapPin, Clock, Send, Check, AlertCircle, Calendar } from "lucide-react";
-import emailjs from "@emailjs/browser";
-import { getVisitorMetadata } from "@/utils/visitorTracker";
-
-const EMAILJS_SERVICE_ID = process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID || "service_lw030qp";
-const EMAILJS_TEMPLATE_ID = process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID || "template_t2r1s1j";
-const EMAILJS_PUBLIC_KEY = process.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY || "znlhzaw2OQmZ7uVqd";
+import { DELIVERY_ERROR, sendLeadEmail } from "@/lib/leads";
 
 export default function ContactPage() {
   const [formData, setFormData] = useState({ name: "", email: "", phone: "", subject: "", message: "" });
@@ -27,44 +22,32 @@ export default function ContactPage() {
     setErrorMsg("");
 
     try {
-      const trackingMeta = await getVisitorMetadata();
-
       let formContext = "General Website Lead";
-      const sub = (formData.subject || "").toLowerCase();
-      const msg = (formData.message || "").toLowerCase();
+      const text = `${formData.subject} ${formData.message}`;
 
-      if (sub.includes("ai") || sub.includes("agent") || sub.includes("bot") || msg.includes("ai") || msg.includes("agent") || msg.includes("bot")) {
+      if (/\b(ai|agents?|agentic|(chat)?bots?)\b/i.test(text)) {
         formContext = "AI & ML Development Request";
-      } else if (sub.includes("web") || sub.includes("saas") || sub.includes("site") || msg.includes("web") || msg.includes("saas") || msg.includes("site")) {
+      } else if (/\b(web|saas|(web)?sites?)\b/i.test(text)) {
         formContext = "Web & SaaS Development Request";
-      } else if (sub.includes("mobile") || sub.includes("app") || msg.includes("mobile") || msg.includes("app")) {
+      } else if (/\b(mobile|apps?)\b/i.test(text)) {
         formContext = "Mobile App Development Request";
       }
 
-      const templateParams = {
+      await sendLeadEmail({
         subject: formContext,
         from_name: formData.name,
         from_email: formData.email,
         phone: formData.phone || "Not provided",
         message: formData.subject ? `Subject: ${formData.subject}\n\n${formData.message}` : formData.message,
         source: "Contact Page Form",
-        ...trackingMeta
-      };
-
-      await emailjs.send(
-        EMAILJS_SERVICE_ID,
-        EMAILJS_TEMPLATE_ID,
-        templateParams,
-        EMAILJS_PUBLIC_KEY
-      );
+      });
 
       setIsSubmitting(false);
       setSubmitSuccess(true);
       setFormData({ name: "", email: "", phone: "", subject: "", message: "" });
-    } catch (err: unknown) {
+    } catch {
       setIsSubmitting(false);
-      const message = err instanceof Error ? err.message : "Failed to dispatch email. Please try again or email us directly.";
-      setErrorMsg(message);
+      setErrorMsg(DELIVERY_ERROR);
     }
   };
 

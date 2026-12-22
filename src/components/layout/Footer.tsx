@@ -5,12 +5,7 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Mail, Phone, MapPin, Send, CheckCircle, Globe, GitBranch, ArrowUpRight } from "lucide-react";
 import Logo from "@/components/shared/Logo";
-import emailjs from "@emailjs/browser";
-import { getVisitorMetadata } from "@/utils/visitorTracker";
-
-const EMAILJS_SERVICE_ID = process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID || "service_lw030qp";
-const EMAILJS_TEMPLATE_ID = process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID || "template_t2r1s1j";
-const EMAILJS_PUBLIC_KEY = process.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY || "znlhzaw2OQmZ7uVqd";
+import { sendLeadEmail } from "@/lib/leads";
 
 export default function Footer() {
   const [email, setEmail] = useState("");
@@ -29,18 +24,14 @@ export default function Footer() {
     }
 
     try {
-      const trackingMeta = await getVisitorMetadata();
-      const templateParams = {
+      await sendLeadEmail({
         subject: "Newsletter Subscription",
         from_name: "Newsletter Subscriber",
         from_email: email,
         phone: "N/A",
         message: `New newsletter subscription from: ${email}`,
         source: "Footer Newsletter Form",
-        ...trackingMeta
-      };
-
-      await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, templateParams, EMAILJS_PUBLIC_KEY);
+      });
       setSubscribed(true);
       setEmail("");
       setError("");
